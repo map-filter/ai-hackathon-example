@@ -46,7 +46,7 @@ LR = 2e-4
 LORA_R = 64
 LORA_ALPHA = 128
 LORA_DROPOUT = 0.05
-BATCH_PER_GPU = 2
+BATCH_PER_GPU = 1
 EFFECTIVE_BATCH = 16          # = BATCH_PER_GPU * GPU * GRAD_ACCUM, не зависит от числа GPU
 MAX_LEN = 1024
 VAL_FRAC = 0.05
@@ -106,6 +106,7 @@ train_cmd = ([sys.executable, "-m", "torch.distributed.run", f"--nproc_per_node=
     "--max-len", str(MAX_LEN), "--val-frac", str(VAL_FRAC), "--seed", str(SEED),
 ] + ([] if USE_SYNTH else ["--synth-glob", ""])
 os.environ["TOKENIZERS_PARALLELISM"] = "false"
+os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
 run(train_cmd, f"{WORK}/train.log")
 print(open(f"{WORK}/out/metrics.json").read())
 """),
