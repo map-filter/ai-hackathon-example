@@ -33,7 +33,7 @@ Loss только на ответе. 5% данных - валидация. Ко�
 """),
     code("""
 # ---- параметры (всё, что влияет на модель, - здесь)
-REPO_URL = "https://github.com/map-filter/REPO_NAME"   # TODO: публичный репозиторий команды
+REPO_URL = "https://github.com/map-filter/ai-hackathon-example"
 REPO_REF = "main"            # ветка или тег
 REPO_COMMIT = ""             # конкретный коммит (пусто = последний на REPO_REF)
 
