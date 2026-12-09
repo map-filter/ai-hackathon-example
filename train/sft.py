@@ -43,6 +43,7 @@ DEFAULTS = dict(
     revision=None,
     train_csv=str(ROOT / "data" / "train.csv"),
     synth_glob=str(ROOT / "data" / "synth" / "*.csv"),
+    overrides_glob=str(ROOT / "data" / "overrides" / "*.csv"),
     epochs=3.0,
     lr=2e-4,
     lora_r=64,
@@ -67,6 +68,8 @@ def parse_args():
     p.add_argument("--revision", default=DEFAULTS["revision"], help="коммит модели на HF (воспроизводимость)")
     p.add_argument("--train-csv", default=DEFAULTS["train_csv"])
     p.add_argument("--synth-glob", default=DEFAULTS["synth_glob"], help="доп. CSV той же схемы; '' = не брать")
+    p.add_argument("--overrides-glob", default=DEFAULTS["overrides_glob"],
+                   help="CSV id,ref_hints,ref_check: заменяют эталон у строк с этим id; '' = не брать")
     p.add_argument("--out", required=True, help="папка результатов: adapter/, merged/, metrics.json")
     p.add_argument("--epochs", type=float, default=DEFAULTS["epochs"])
     p.add_argument("--max-steps", type=int, default=-1, help=">0 переопределяет эпохи (дымовой тест)")
@@ -108,6 +111,26 @@ def load_rows(train_csv: str, synth_glob: str) -> tuple[list[dict], dict]:
                     n_bad += 1
         stats[Path(path).name] = {"ok": n_ok, "skipped": n_bad}
     return rows, stats
+
+
+def apply_overrides(rows: list[dict], overrides_glob: str) -> int:
+    """Подменяет ref_hints/ref_check по id (переписанные эталоны для верных ответов ученика)."""
+    if not overrides_glob:
+        return 0
+    over = {}
+    for path in sorted(glob.glob(overrides_glob)):
+        with open(path, encoding="utf-8", newline="") as f:
+            for o in csv.DictReader(f):
+                over[o["id"].strip()] = o
+    n = 0
+    for row in rows:
+        o = over.get((row.get("id") or "").strip())
+        if o:
+            for k in ("ref_hints", "ref_check"):
+                if (o.get(k) or "").strip():
+                    row[k] = o[k].strip()
+            n += 1
+    return n
 
 
 def build_example(tok, row: dict, max_len: int) -> dict | None:
@@ -255,6 +278,8 @@ def main():
     pad_id = tok.pad_token_id if tok.pad_token_id is not None else tok.convert_tokens_to_ids("<|endoftext|>")
 
     rows, src_stats = load_rows(args.train_csv, args.synth_glob)
+    n_over = apply_overrides(rows, args.overrides_glob)
+    log(f"overrides applied: {n_over}")
     rng = random.Random(args.seed)
     rng.shuffle(rows)
     if args.limit:
