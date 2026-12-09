@@ -15,8 +15,16 @@ fi
 LLAMA_BIN="${LLAMA_BIN:-/app/llama-server}"
 command -v "${LLAMA_BIN}" >/dev/null 2>&1 || LLAMA_BIN="$(command -v llama-server)"
 
+# Флаги подобраны замерами (speed/, 30 и 100 записей check.csv, лимиты Docker из ТЗ).
+# Скорость упирается в декодирование (~27 ток/с на 4 ядрах), флаги её почти не меняют (в пределах шума ±2%),
+# поэтому берём безопасный минимум, не зависящий от CPU и не меняющий ответы:
+#   -c 2048     промпт (до ~200 ток.) + ответ (MAX_NEW_TOKENS=200) с запасом; меньше KV-кэш
+#   -t/-tb      потоки генерации и префилла = LLAMA_THREADS (4 ядра по ТЗ)
+# Проверено и отброшено: -np 1 (меняет 2 ответа из 100), -b/-ub, --cache-reuse, -fa, -ctk/-ctv q8_0 (меняет ответ),
+# --prio, --poll, --cpu-strict (без выигрыша или хуже); --mlock/--no-mmap в read-only контейнере
+# не стартуют за 60 с.
 "${LLAMA_BIN}" -m "${MODEL_PATH}" --host 127.0.0.1 --port 8081 \
-  -t "${LLAMA_THREADS}" -c 4096 --log-disable &
+  -t "${LLAMA_THREADS}" -tb "${LLAMA_THREADS}" -c 2048 --log-disable &
 
 # ждём, пока модель загрузится (лимит по ТЗ — 60 секунд)
 for _ in $(seq 1 60); do
