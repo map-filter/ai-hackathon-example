@@ -24,7 +24,7 @@ CELLS = [
 
 Accelerator: **GPU T4 x2**, Internet: **On**. Run All: ноутбук клонирует репозиторий команды,
 дообучает `Qwen/Qwen3.5-0.8B` (LoRA r=64 на всех линейных слоях языковой части, merge в базу)
-на `data/train.csv` + `data/synth/*.csv` и собирает **один файл** `/kaggle/working/model.gguf`
+на `data/train.csv` + `data/synth/*.csv` и собирает `/kaggle/working/model.gguf` (Q4_K_M, квантуется из f16 без requantize; рядом model-Q8_0.gguf)
 конвертером llama.cpp **b13075** (та же версия, что в базовом образе `ghcr.io/pavlentiyys/ai-hackathon-base`).
 
 Формат обучения совпадает с инференсом сервиса: system из `prompts/system.txt`, user = `app.tutor.user_message(row)`,
@@ -52,7 +52,7 @@ MAX_LEN = 1024
 VAL_FRAC = 0.05
 USE_SYNTH = True              # брать data/synth/*.csv
 
-QUANT = "Q8_0"                # что станет model.gguf: Q8_0 (как базовая) или Q4_K_M (быстрее)
+QUANT = "Q4_K_M"              # что станет model.gguf: Q4_K_M (сдаём, быстрее; квантуется из f16) или Q8_0
 LLAMA_TAG = "b13075"          # версия llama.cpp в базовом образе
 TEST_GGUF = True              # после сборки: 2 ответа llama-server на model.gguf (CPU)
 
@@ -115,6 +115,8 @@ print(open(f"{WORK}/out/metrics.json").read())
 env = dict(os.environ, QUANT=QUANT, LLAMA_TAG=LLAMA_TAG, WORK_DIR=f"{WORK}/gguf", PYTHON=sys.executable)
 p = subprocess.run(["bash", f"{REPO}/train/export_gguf.sh", f"{WORK}/out/merged", OUT], env=env)
 assert p.returncode == 0
+# Q8_0 (тоже из f16) - вторым файлом в Output, для сравнения; Q4_K_M уже лежит как model.gguf
+shutil.copy(f"{WORK}/gguf/model-Q8_0.gguf", f"{OUT}/model-Q8_0.gguf")
 """),
     code("""
 # ---- проверка GGUF тем же llama-server b13075 (CPU), промпт - как в сервисе (build_messages без few-shot)
@@ -149,12 +151,12 @@ if TEST_GGUF:
         subprocess.run(f"grep -E 'print_info: (arch|n_layer|model type|file type)' {WORK}/llama-server.log", shell=True)
 """),
     code("""
-# ---- итог: в Output только model.gguf
+# ---- итог: в Output model.gguf (Q4_K_M из f16) и model-Q8_0.gguf
 for name in os.listdir(OUT):
-    if name != "model.gguf":
+    if name not in ("model.gguf", "model-Q8_0.gguf"):
         path = os.path.join(OUT, name)
         shutil.rmtree(path) if os.path.isdir(path) else os.remove(path)
-subprocess.run(f"ls -la {OUT}; sha256sum {OUT}/model.gguf; du -h {OUT}/model.gguf", shell=True)
+subprocess.run(f"ls -la {OUT}; sha256sum {OUT}/*.gguf; du -h {OUT}/*.gguf", shell=True)
 """),
 ]
 
