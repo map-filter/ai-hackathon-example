@@ -80,7 +80,7 @@ def user_message(row: dict, strong_lang: bool = False) -> str:
 def reference_json(row: dict) -> str:
     return json.dumps({
         "diagnosis": row["ref_diagnosis"],
-        "hint_steps": [s.strip() for s in row["ref_hints"].split("|") if s.strip()][:4],
+        "hint_steps": [s.strip() for s in row["ref_hints"].split(" | ") if s.strip()][:4],
         "check_question": row["ref_check"],
     }, ensure_ascii=False)
 
