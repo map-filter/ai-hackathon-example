@@ -67,6 +67,8 @@ subprocess.run(["nvidia-smi"], check=False)
 subprocess.run([sys.executable, "-m", "pip", "install", "-q",
                 "transformers==5.20.2", "peft==0.21.3", "accelerate==1.15.0",
                 "safetensors==0.8.0", "sentencepiece==0.2.3", "gguf==0.19.0"], check=True)
+# В образе Kaggle старый torchao 0.10 ломает import peft (нужен >=0.16, а он нам не нужен): удаляем
+subprocess.run([sys.executable, "-m", "pip", "uninstall", "-y", "-q", "torchao"], check=False)
 import torch, transformers, peft, accelerate, numpy
 print("python", sys.version.split()[0], "| torch", torch.__version__, "| cuda", torch.version.cuda,
       "| transformers", transformers.__version__, "| peft", peft.__version__,
